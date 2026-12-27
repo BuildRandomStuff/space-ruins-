@@ -40,7 +40,7 @@ On the ship she is a floating robot. On a planet she folds into a small arm on y
 | Ask Ellie for a hint | B or Y | H |
 | Menu | X | M |
 
-Hand tracking works too: pinch to grab.
+Bare hands (hand tracking): pinch to grab things. Pinch your left hand in empty air and drag to walk, or lift it to jump. Pinch your right hand in empty air to send out Ellie’s arm. Look at your left wrist and tap **Menu** for the menu.
 
 ## Easter eggs
 
