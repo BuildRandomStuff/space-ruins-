@@ -24,12 +24,17 @@ export class Item {
       const m = new THREE.Matrix4().compose(this.held.pos, this.held.quat, V(1, 1, 1)).multiply(this.rel); m.decompose(this.obj.position, this.obj.quaternion, this.obj.scale); return;
     }
     if (G.ellie?.cargo === this) return; if (this.spin && this.rest) this.obj.rotation.y += this.spin * dt; if (this.rest || this.float && this.vel.lengthSq() < 1e-5) return;
-    const L = G.level, p = this.obj.position; if (L.zeroG || this.float) { p.addScaledVector(this.vel, dt); this.vel.multiplyScalar(Math.exp(-0.35 * dt)); this.obj.rotation.x += this.vel.x * dt * 0.5; if (L.limit && p.distanceTo(L.center || V()) > L.limit) this.back(); return; }
+    const L = G.level, p = this.obj.position; if (L.zeroG || this.float) { p.addScaledVector(this.vel, dt); this.vel.multiplyScalar(Math.exp(-0.35 * dt)); this.obj.rotation.x += this.vel.x * dt * 0.5; if (!L.zeroG) this.keepIn(L, p); if (L.limit && p.distanceTo(L.center || V()) > L.limit) this.back(); return; }
     this.vel.y -= Math.max(L.gravity, 1.6) * dt; p.addScaledVector(this.vel, dt); const h = L.height(p.x, p.z) + this.r * 0.85;
     if (p.y < h) { p.y = h; const f = -this.vel.y; if (f > 0.7) { this.vel.y = f * 0.32; this.vel.x *= 0.7; this.vel.z *= 0.7; G.audio.play('drop', clamp(f / 5, 0.1, 1)); } else { this.vel.set(this.vel.x * 0.85, 0, this.vel.z * 0.85); if (this.vel.length() < 0.06) this.rest = true; } }
     if (this.vel.lengthSq() > 0.02) { this.obj.rotation.x += this.vel.z * dt; this.obj.rotation.z -= this.vel.x * dt; }
     if (L.bound) { const b = L.bound(p); p.x = b.x; p.z = b.z; }
     if (L.isHot?.(p.x, p.y - this.r, p.z) || p.length() > (L.limit || 400)) this.back();
+  }
+  // floating things must never drift through a floor, wall or ceiling where nobody can reach them
+  keepIn(L, p) {
+    const lo = L.height(p.x, p.z) + (L.bound ? 0.55 : this.r), v = this.vel; if (p.y < lo) { p.y = lo; v.y = Math.abs(v.y) * 0.4; }
+    if (L.bound) { if (p.y > 2.3) { p.y = 2.3; v.y = -Math.abs(v.y) * 0.4; } const b = L.bound({ x: p.x, z: p.z }); if (Math.hypot(b.x - p.x, b.z - p.z) > 1e-3) { p.x = b.x; p.z = b.z; v.x *= -0.4; v.z *= -0.4; } }
   }
   back() { if (!this.home) { this.remove(); return; } this.obj.position.copy(this.home); this.vel.set(0, 0, 0); this.rest = true; if (this.tag) G.audio.say('drop', { chatter: true }); }
 }
