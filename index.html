@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space Ruins</title>
+<meta name="description" content="A gentle VR adventure. Fix the rover, explore eleven worlds and rebuild a broken starship with Ellie, a small helpful robot. Has a Blue Sky mode with no dark space.">
+<link rel="icon" href="assets/icon.png">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<style>
+:root{--ink:#f3f6f8;--red:#d3222a;--navy:#0a1622;--line:rgba(255,255,255,.28);--teal:#5cf0e2}
+*{box-sizing:border-box;forced-color-adjust:none}html{color-scheme:dark}html,body{margin:0;height:100%;background:#05080f;color:var(--ink);font:400 18px/1.5 "Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden}
+body.blue{background:#3f7fd0}#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#start{position:fixed;inset:0;overflow:auto;background:linear-gradient(90deg,rgba(4,9,16,.86) 0,rgba(4,9,16,.55) 42%,rgba(4,9,16,0) 72%),url(assets/photos/cover.webp) center/cover #05080f;transition:background-color .6s}
+body.blue #start{background:radial-gradient(60rem 22rem at 78% 78%,rgba(255,255,255,.9),rgba(255,255,255,0) 60%),radial-gradient(44rem 14rem at 58% 90%,rgba(255,255,255,.85),rgba(255,255,255,0) 62%),radial-gradient(30rem 9rem at 88% 30%,rgba(255,255,255,.7),rgba(255,255,255,0) 60%),linear-gradient(#1c5cb4,#4a8fd8)}
+.wrap{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:1.4rem;padding:2.5rem clamp(1.25rem,6vw,6rem);max-width:46rem}
+h1{font-size:clamp(3rem,8vw,5.6rem);line-height:.95;margin:0;font-weight:800;letter-spacing:-.02em}
+.lead{font-size:1.25rem;margin:0;max-width:33rem}#where{margin:0;color:var(--teal);font-weight:600}body.blue #where{color:#fff}#where:empty{display:none}
+.go{display:flex;flex-wrap:wrap;gap:.75rem}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.play{padding:.95rem 1.6rem;border-radius:.6rem;font-weight:700;font-size:1.15rem;background:rgba(10,22,34,.72);border:2px solid #fff}.play:hover{background:rgba(30,56,80,.9)}.play.main{background:var(--red);border-color:var(--red)}.play.main:hover{background:#b3171e}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+#blue{display:flex;align-items:center;gap:1rem;text-align:left;padding:.9rem 1.1rem;border-radius:.6rem;background:rgba(10,22,34,.62);border:1px solid var(--line);max-width:33rem}
+#blue b{display:block}#blue small{display:block;font-size:.95rem;opacity:.92}.sw{flex:none;width:3.4rem;height:1.9rem;border-radius:1rem;background:#4a5866;position:relative;transition:background .2s}.sw::after{content:"";position:absolute;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;top:.2rem;left:.2rem;transition:left .2s}#blue[aria-checked=true] .sw{background:#1f9df0}#blue[aria-checked=true] .sw::after{left:1.7rem}
+details{max-width:33rem;font-size:1rem}summary{cursor:pointer;font-weight:600}details dl{display:grid;grid-template-columns:auto 1fr;gap:.25rem 1.2rem;margin:.7rem 0 0}dt{font-weight:600}dd{margin:0}#note{margin:0;font-size:1rem;min-height:1.5em}
+.playing #start{display:none}#hud{display:none}.playing #hud{display:block}.vr #hud{display:none!important}
+#hud>*{position:fixed;pointer-events:none}#obj{top:1.2rem;left:1.2rem;max-width:min(26rem,60vw);padding:.55rem 1rem;border-radius:.5rem;background:rgba(8,20,32,.78);border-left:4px solid var(--teal);font-weight:600;opacity:0;transition:opacity .4s}#obj.on{opacity:1}#obj.new{animation:pop .5s}@keyframes pop{0%{transform:translateX(-14px)}100%{transform:none}}
+#sub{left:50%;bottom:7vh;transform:translateX(-50%);max-width:min(46rem,90vw);padding:.6rem 1.1rem;border-radius:.6rem;background:rgba(6,14,22,.82);font-size:1.2rem;text-align:center;opacity:0;transition:opacity .2s}#sub.on{opacity:1}#sub b{color:var(--teal)}#sub.m b,#sub.f b{color:#ffcf7a}
+#prompt{left:50%;top:56%;transform:translateX(-50%);padding:.25rem .8rem;border-radius:.4rem;background:rgba(6,14,22,.78);opacity:0}#prompt.on{opacity:1}#aim{left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+#keys{right:1.2rem;bottom:1.2rem;font-size:.9rem;background:rgba(6,14,22,.6);padding:.4rem .8rem;border-radius:.4rem}#toasts{top:1.2rem;right:1.2rem;display:grid;gap:.5rem;justify-items:end}.toast{background:#ffcf3f;color:#2a1c00;font-weight:700;padding:.55rem 1rem;border-radius:.5rem;animation:pop .3s}
+#menu{display:none;position:fixed;inset:0;background:rgba(3,8,14,.62);align-items:center;justify-content:center;padding:1rem;overflow:auto}#menu.on{display:flex}.vr #menu{display:none}.panel{background:#0c1d2c;border:1px solid var(--line);border-radius:.9rem;padding:1.4rem;width:min(30rem,100%);margin:auto}.panel h2{margin:0 0 .8rem;font-size:1.5rem}.list{display:grid;gap:.4rem}.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;text-align:left;padding:.6rem .9rem;border-radius:.5rem;background:#17354b;font-weight:600}button.row:hover{background:#235072}.row.big{background:var(--red);justify-content:center}.row.big:hover{background:#b3171e}.row em{font-style:normal;color:var(--teal)}@media(max-height:820px){.panel{padding:.9rem 1.1rem}.panel h2{font-size:1.25rem;margin-bottom:.5rem}.list{gap:.25rem}.row{padding:.32rem .8rem}}.vol{display:flex;align-items:center;gap:.5rem}.vol em{min-width:3.4rem;text-align:center}.vol button{width:2.2rem;height:2.2rem;border-radius:.4rem;background:#2a5676;font-size:1.2rem}.close{margin-top:.8rem;text-decoration:underline}
+@media (max-width:40rem){#start{background-position:70% center}#keys{display:none}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Space Ruins game view"></canvas>
+<div id="hud"><div id="obj" role="status"></div><div id="aim"></div><div id="prompt"></div><div id="sub" aria-live="polite"></div><div id="toasts"></div><div id="keys">H hint &nbsp; M menu</div></div>
+<main id="start"><div class="wrap">
+<h1>Space Ruins</h1>
+<p class="lead">Your ship broke apart across eleven worlds. Fix the rover, find the pieces and put her back together with Ellie, a small robot who never leaves your side.</p>
+<p id="where"></p>
+<div class="go"><button class="play main" id="vr" hidden><span>Play in VR</span></button><button class="play" id="flat"><span>Play on this screen</span></button></div>
+<p id="note" role="status"></p>
+<button id="blue" role="switch" aria-checked="false"><span class="sw"></span><span><b>Blue Sky mode</b><small>The same game under a sunny blue sky. No darkness, no stars, no giant planets overhead.</small></span></button>
+<details><summary>Controls</summary><dl>
+<dt>VR walk</dt><dd>Left stick. Turn with the right stick, jump with A</dd><dt>VR grab</dt><dd>Grip button, or pinch with bare hands</dd><dt>VR Ellie's arm</dt><dd>Point and pull the trigger. Hold it to be pulled along</dd><dt>VR menu, hint</dt><dd>X for the menu. Y or B asks Ellie for help</dd>
+<dt>Walk</dt><dd>W A S D and mouse. Space jumps, Shift runs</dd><dt>Grab, press</dt><dd>Left click or E</dd><dt>Ellie's arm</dt><dd>Right click or F. Hold it to be pulled along</dd><dt>Menu, hint</dt><dd>M and H</dd></dl></details>
+</div></main>
+<div id="menu" role="dialog" aria-label="Menu"><div class="panel"><h2>Paused</h2><div class="list"></div><button class="close">Close</button></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
