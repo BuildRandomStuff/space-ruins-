@@ -94,17 +94,26 @@ export function lowPoly(geo) {
   const p = geo.attributes.position, c = geo.attributes.color, ico = new THREE.IcosahedronGeometry(1, 1), q = ico.attributes.position, P = [], K = []; for (let i = 0; i < q.count; i++) { let b = 0, bd = -1e9; for (let j = 0; j < p.count; j++) { const d = p.getX(j) * q.getX(i) + p.getY(j) * q.getY(i) + p.getZ(j) * q.getZ(i); if (d > bd) { bd = d; b = j; } } P.push(p.getX(b), p.getY(b), p.getZ(b)); if (c) K.push(c.getX(b), c.getY(b), c.getZ(b)); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (c) g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); return g;
 }
+// A light copy of a plant for far away: nearby corners merge into one, and thin stems become flat slivers.
+export function lightPlant(geo, cells = 9) {
+  const g0 = geo.index ? geo.toNonIndexed() : geo, p = g0.attributes.position, c = g0.attributes.color; g0.computeBoundingBox(); const lo = g0.boundingBox.min, size = g0.boundingBox.getSize(V()), step = Math.max(size.x, size.y, size.z) / cells, cell = new Map(), key = [];
+  for (let i = 0; i < p.count; i++) { const k = [p.getX(i) - lo.x, p.getY(i) - lo.y, p.getZ(i) - lo.z].map((x) => Math.round(x / step)).join(); key.push(k); let e = cell.get(k); if (!e) cell.set(k, (e = { v: V(), n: 0 })); e.v.x += p.getX(i); e.v.y += p.getY(i); e.v.z += p.getZ(i); e.n++; } for (const e of cell.values()) e.v.divideScalar(e.n);
+  const P = [], K = [], seen = new Set(), edges = new Set(), stems = new Map(), pair = (a, b) => (a < b ? a + '|' + b : b + '|' + a), put = (v, i) => { P.push(v.x, v.y, v.z); if (c) K.push(c.getX(i), c.getY(i), c.getZ(i)); };
+  for (let i = 0; i < p.count; i += 3) { const k = [key[i], key[i + 1], key[i + 2]], u = [...new Set(k)]; if (u.length === 3) { const id = [...u].sort().join('|'); if (seen.has(id)) continue; seen.add(id); k.forEach((q, j) => { edges.add(pair(q, k[(j + 1) % 3])); put(cell.get(q).v, i + j); }); } else if (u.length === 2) stems.set(pair(u[0], u[1]), [u[0], u[1], i]); }
+  for (const [id, [a, b, i]] of stems) { if (edges.has(id)) continue; const A = cell.get(a).v, B = cell.get(b).v, w = V(step * 0.09, 0, step * 0.05); for (const s of [1, -1]) { put(A.clone().addScaledVector(w, s), i); put(A.clone().addScaledVector(w, -s), i); put(B, i); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (c) g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); return g;
+}
 // Rocks, crystals and plants: detailed when close to where you start, cheap when far away.
 export function scatter(L, g, A, w, { keep, solid = true, anchor = 0.8, reach = 1e9 }) {
-  const srcs = w.inst.map((n, k) => g.scene.getObjectByName(('SRC_' + n).replace(/\s/g, '_')) || g.scene.children[k]), sizes = srcs.map((o) => { o?.geometry?.computeBoundingSphere(); return (o?.geometry?.boundingSphere.radius || 0.5) * 2; }); const by = w.inst.map(() => [[], []]), m = new THREE.Matrix4(), q = new THREE.Quaternion(), lodAt = G.standalone ? 0.075 : 0.035;
-  for (let i = 0; i < A.length; i += 11) { const r = A.subarray(i, i + 11), size = r[8] * sizes[r[0]]; if (!keep(r, size)) continue; const dist = Math.hypot(r[1], r[2], solid ? 0 : r[3]); by[r[0]][size / Math.max(dist - 22, 3) < lodAt ? 1 : 0].push(r); }
+  const srcs = w.inst.map((n, k) => g.scene.getObjectByName(('SRC_' + n).replace(/\s/g, '_')) || g.scene.children[k]), sizes = srcs.map((o) => { o?.geometry?.computeBoundingSphere(); return (o?.geometry?.boundingSphere.radius || 0.5) * 2; }); const by = w.inst.map(() => [[], []]), m = new THREE.Matrix4(), q = new THREE.Quaternion(), lodAt = G.standalone ? 0.075 : 0.035, plantAt = G.standalone ? 9 : 40;
+  for (let i = 0; i < A.length; i += 11) { const r = A.subarray(i, i + 11), size = r[8] * sizes[r[0]]; if (!keep(r, size)) continue; const dist = Math.hypot(r[1], r[2], solid ? 0 : r[3]); by[r[0]][size / Math.max(dist - 22, 3) < lodAt || (dist > plantAt && /Plant/.test(w.inst[r[0]])) || (dist > plantAt * 2 && size < 3 && /Crystal/.test(w.inst[r[0]])) ? 1 : 0].push(r); }
   by.forEach((LL, k) => {
     const src = srcs[k]; if (!src) return; const cr = /Crystal/.test(w.inst[k]), pl = /Plant/.test(w.inst[k]), ice = /Ice/.test(w.inst[k]) && !solid;
     const mt = cr ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, flatShading: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }); void ice;
     if (cr || pl) mt.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*${cr ? '0.55' : '0.35'};`); };
     const R = src.geometry.boundingSphere;
     LL.forEach((list, far) => {
-      if (!list.length) return; const im = new THREE.InstancedMesh(far && !cr && !pl ? lowPoly(src.geometry) : src.geometry, mt, list.length);
+      if (!list.length) return; const im = new THREE.InstancedMesh(far && pl ? lightPlant(src.geometry) : far && cr ? lightPlant(src.geometry, 13) : far ? lowPoly(src.geometry) : src.geometry, mt, list.length);
       list.forEach((r, i) => { const p = V(r[1], r[3], -r[2]), s = V(r[8], r[10], r[9]); q.set(r[4], r[6], -r[5], r[7]); m.compose(p, q, s); im.setMatrixAt(i, m); const rr = R.radius * Math.max(r[8], r[9]); if (solid) { if (rr > 0.45 && !pl) { const c = R.center.clone().applyMatrix4(m); if (c.y + rr * 0.6 > L.ground0(c.x, c.z) + 0.35) { L.solid(c.x, c.z, rr * (cr ? 0.45 : 0.62), c.y - rr, c.y + rr * 0.55); if (rr > anchor) L.anchors.push({ p: c, r: rr * 0.8 }); } } } else if (rr > anchor && p.length() < reach) L.anchors.push({ p: R.center.clone().applyMatrix4(m), r: rr * 0.8 }); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); L.group.add(im);
     });
