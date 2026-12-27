@@ -10,7 +10,7 @@ export const WORLDS = {
   saturn: { name: "Saturn's Rings", blurb: 'A river of ice, and no floor at all.', music: 'wonder', part: 'gyro', photo: 'saturn', col: 0xd8c496 },
   pluto: { name: 'Pluto', blurb: 'Small, cold, and still a planet.', g: 1.6, music: 'ice', spawn: [0.4, 8.5, 0], rover: [6.5, -3, 0.4], ring: [-6.5, 5], goal: [-38, -46], part: 'cryo', photo: 'pluto', col: 0xcbb8a4 },
   lava: { name: '55 Cancri e', blurb: 'The floor is lava. Really.', g: 3, music: 'fire', spawn: [0.4, 9, 0], rover: [5.5, 1.5, 0.3], ring: [-6, 8], goal: [-8.5, -13], part: 'plasma', photo: 'lava', col: 0xff6a24 },
-  veyra: { name: 'Veyra', blurb: 'A singing world of crystals under twin suns.', g: 2.2, music: 'wonder', spawn: [0.4, 9, 0], rover: [6.5, 3, 0.3], ring: [-6, 8], goal: [-24, -20], part: 'jump', photo: 'veyra', col: 0xb07ae0 },
+  veyra: { name: 'Veyra', blurb: 'A singing world of crystals under twin suns.', g: 2.2, music: 'wonder', spawn: [0.4, 9, 0], rover: [6.5, 3, 0.3], ring: [-6, 8], goal: [-5, -14], clear: [[-5, -14.2, 3.8]], part: 'jump', photo: 'veyra', col: 0xb07ae0 },
 };
 export const PLACES = {
   deep: { name: 'Wayfarer Orbit', blurb: 'See the ship from outside, a comet, and a wormhole.', music: 'wonder', photo: 'deep', col: 0x4aa3ff },

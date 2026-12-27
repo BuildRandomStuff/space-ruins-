@@ -13,7 +13,7 @@ export class Level {
   normal(x, z) { const e = 0.6, h = this.height(x, z); return V(h - this.height(x + e, z), e, h - this.height(x, z + e)).normalize(); }
   // round obstacles, stored in a coarse grid
   solid(x, z, r, y0 = -1e3, y1 = 1e3) { const s = { x, z, r, y0, y1 }; const a = Math.floor((x - r) / 8), b = Math.floor((x + r) / 8), c = Math.floor((z - r) / 8), d = Math.floor((z + r) / 8); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const k = i + ',' + j; if (!this.solids.has(k)) this.solids.set(k, []); this.solids.get(k).push(s); } return s; }
-  push(p, rad, y = 0) { const L = this.solids.get(Math.floor(p.x / 8) + ',' + Math.floor(p.z / 8)); if (L) for (const s of L) { if (s.off || y > s.y1 || y + 1.4 < s.y0) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + rad; if (d < m && d > 1e-4) { p.x = s.x + (dx / d) * m; p.z = s.z + (dz / d) * m; } } return p; }
+  push(p, rad, y = 0, small = 0) { const L = this.solids.get(Math.floor(p.x / 8) + ',' + Math.floor(p.z / 8)); if (L) for (const s of L) { if (s.off || s.r < small || y > s.y1 || y + 1.4 < s.y0) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + rad; if (d < m && d > 1e-4) { p.x = s.x + (dx / d) * m; p.z = s.z + (dz / d) * m; } } return p; }
   // what does Ellie's arm hit along a ray?
   ray(o, d, max = 40) {
     let best = null; const st = 0.35;
