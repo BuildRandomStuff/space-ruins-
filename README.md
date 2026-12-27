@@ -1,6 +1,6 @@
 # Space Ruins
 
-A VR space adventure that runs in the browser. Your ship, the Wayfarer, is wrecked. Fix your rover, find a part on every world, and bring the ship back to life with a small robot named Ellie.
+A VR space adventure that runs in the browser. Your ship, the Wayfarer, is wrecked. Build a rover, take it to eleven worlds that each play differently, and bring the ship back to life with a small robot named Ellie.
 
 **Play: https://buildrandomstuff.github.io/space-ruins-/**
 
@@ -10,11 +10,26 @@ A VR space adventure that runs in the browser. Your ship, the Wayfarer, is wreck
 
 ## The game
 
-1. You wake up on the Moon next to a broken rover. Put it back together.
-2. Drive to the lost ship part and take it through the launch ring.
-3. On the big ship, fit the part and pull the breaker. One more section lights up.
-4. Pick the next world on the star table. There are eleven: the Moon, Mars, Mercury, Venus, Io, Europa, Titan, Saturn's rings, Pluto, 55 Cancri e and Veyra.
-5. When the ship is whole, pull the big lever. After that you can go anywhere, including a wormhole, two black hole sites and a museum of planets.
+1. **The Moon is your rover school.** You wake up next to a wreck. Clean it, punch the rocks off, find the wheels, fetch the dish, weld the cracks, fit the fuse and start it. Then pass your driving test, jump some ramps, and learn to call the rover.
+2. **From then on the rover stays fixed, and you can call it on any world.** It drops from the sky right next to you.
+3. **Every world is a different game:**
+
+| World | What you do there |
+|---|---|
+| Moon | Build the rover, learn to drive, cool down a red-hot reactor |
+| Mars | Chase tornadoes in the rover, then drive through a dust storm |
+| Mercury | Turn mirrors and steer beams of sunlight |
+| Venus | Climb three rock towers and glide off the last one |
+| Io | Ride geysers into the sky and over a lava lake |
+| Europa | Push ice blocks to wake something under the ice |
+| Titan | Tow a boat to the lake, sail it, and go fishing for ship parts |
+| Saturn's Rings | Fly the rover and race a rival |
+| Pluto | A treasure hunt with buried clues and a locked vault |
+| 55 Cancri e | The floor is lava, and it is rising |
+| Veyra | Learn the crystals' songs and play them a concert |
+
+4. **After every world, fix the big ship.** Fit the part, do its repair job, pull the breaker, and one more section lights up.
+5. **When the ship is whole, launch it.** After that you can go anywhere, including a wormhole, two black hole sites and a museum of planets. Any world can be played again.
 
 Progress saves by itself on the device you play on. In a hurry? The menu has **Skip to free explore**.
 
@@ -37,10 +52,12 @@ On the ship she is a floating robot. On a planet she folds into a small arm on y
 | Jump, or get out of the rover | A | Space |
 | Run | | Shift |
 | Float up or down in space | Right stick | Space or C |
-| Ask Ellie for a hint | B or Y | H |
+| Ask Ellie for a hint | Y (left hand) | H |
+| Call the rover | B (right hand) | R |
+| Play the concert on Veyra | Hit the crystals | 1 2 3 4, or click |
 | Menu | X | M |
 
-Bare hands (hand tracking): pinch to grab things. Pinch your left hand in empty air and drag to walk, or lift it to jump. Pinch your right hand in empty air to send out Ellie’s arm. Look at your left wrist and tap **Menu** for the menu.
+Bare hands (hand tracking): pinch to grab things. Pinch your left hand in empty air and drag to walk, or lift it to jump. Pinch your right hand in empty air to send out Ellie’s arm. Look at your left wrist for the **Menu** and **Rover** buttons.
 
 ## Easter eggs
 

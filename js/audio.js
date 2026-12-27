@@ -73,6 +73,14 @@ export class Audio {
       case 'step': this.noise(0.09, { f: 260 + Math.random() * 160, v: 0.13 * k, q: 0.6 }); break;
       case 'grab': this.tone(320, 0.07, { type: 'triangle', to: 480 }); break;
       case 'drop': this.noise(0.12, { f: 200, v: 0.35 * k }); break;
+      case 'thump': this.noise(0.4, { f: 150, to: 60, v: 0.8 * k, q: 0.5, type: 'lowpass' }); this.tone(70, 0.35, { to: 34, v: 0.35 * k }); break;
+      case 'call': [660, 880, 1320].forEach((f, i) => this.tone(f, 0.16, { type: 'triangle', v: 0.14, at: i * 0.08 })); this.noise(1.2, { f: 2400, to: 260, v: 0.25, q: 0.7 }); break;
+      case 'gate': this.tone(660, 0.22, { type: 'triangle', v: 0.2 }); this.tone(990, 0.4, { type: 'triangle', v: 0.2, at: 0.08 }); break;
+      case 'bad': this.tone(220, 0.25, { type: 'square', v: 0.08 }); this.tone(165, 0.4, { type: 'square', v: 0.08, at: 0.14 }); break;
+      case 'rumble': this.noise(1.8 * k, { f: 90, to: 160, v: 0.55, q: 0.4, type: 'lowpass' }); break;
+      case 'whoosh': this.noise(1.1, { f: 400, to: 2600, v: 0.4, q: 0.7 }); break;
+      case 'splash': this.noise(0.7, { f: 1100, to: 300, v: 0.4, q: 0.5 }); break;
+      case 'motor': this.tone(120, 0.12, { type: 'sawtooth', to: 150, v: 0.05 }); break;
       case 'snap': this.tone(420, 0.09, { type: 'square', v: 0.1 }); this.tone(840, 0.3, { v: 0.22, at: 0.07 }); this.tone(1260, 0.4, { v: 0.12, at: 0.13 }); this.noise(0.08, { f: 1800, v: 0.3 }); break;
       case 'click': this.tone(900, 0.05, { type: 'square', v: 0.07 }); break;
       case 'hover': this.tone(620, 0.04, { v: 0.05 }); break;

@@ -73,7 +73,7 @@ export function updateItems(dt) {
     if (h.down('grab')) { if (!h.held) { const i = G.nearItem(h); if (i) { i.take(h); h.just = true; } } else if (desk) { h.held.release(h.aimDir.clone().multiplyScalar(1.5)); h.just = true; } }
     if (h.up('grab') && h.held && !desk) h.held.release(h.vel);
     // pressing things: poke with a finger, or point and click on desktop
-    let hot = null, hd = 1e9; if (!h.held) for (const t of G.touchables) { if (!t.on) continue; const p = t.pos(); const d = desk ? hitRay(h.aimPos, h.aimDir, p, t.r + 0.05, t.far || 3.6) : p.distanceTo(h.poke); if ((desk ? d < 1e8 : d < t.r + 0.05) && d < hd) { hot = t; hd = d; } }
+    let hot = null, hd = 1e9; if (!h.held) for (const t of G.touchables) { if (!t.on) continue; const p = t.pos(); const d = desk ? hitRay(h.aimPos, h.aimDir, p, t.fine ? t.r - 0.012 : t.r + 0.05, t.far || 3.6) : p.distanceTo(h.poke); if ((desk ? d < 1e8 : d < t.r + (t.fine ? 0.012 : 0.05)) && d < hd) { hot = t; hd = d; } }
     if (hot !== h.hot) { h.hot = hot; if (hot) { h.buzz(0.25, 20); G.audio.play('hover'); if (hot.poke && !desk) { hot.press(h); h.buzz(0.7, 40); } } }
     if (hot && !(hot.poke && !desk) && !h.just && (h.down('grab') || h.down('trig'))) { h.used = true; hot.press(h); h.buzz(0.7, 40); } else h.used = false;
     if (hot?.label) label = hot.label; if (desk && !label && !h.held) { const i = G.nearItem(h); if (i) label = i === G.ellie.cargo ? 'Click to take it' : 'Click to pick up'; } h.just = false;

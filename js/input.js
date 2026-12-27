@@ -18,7 +18,7 @@ class Hand {
 export class Input {
   constructor() {
     this.left = new Hand('left'); this.right = new Hand('right'); this.hands = [this.left, this.right]; this.mode = 'desktop';
-    this.move = { x: 0, y: 0 }; this.turn = 0; this.jump = false; this.hint = false; this.menu = false; this.up = 0;
+    this.move = { x: 0, y: 0 }; this.turn = 0; this.jump = false; this.hint = false; this.menu = false; this.call = false; this.up = 0;
     this.keys = {}; this.pressed = {}; this.yaw = 0; this.pitch = 0; this.locked = false; this.wheel = 0; this.typed = [];
     this.src = []; this.tmp = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = V();
     for (const h of this.hands) G.scene.add(h.group);
@@ -40,10 +40,10 @@ export class Input {
   look(dx, dy) { this.yaw -= dx * 0.0022; this.pitch = clamp(this.pitch - dy * 0.0022, -1.45, 1.45); }
   update(dt) {
     for (const h of this.hands) { h.was = { ...h.now }; h.last.copy(h.pos); }
-    this.move.x = this.move.y = this.turn = this.up = 0; this.jump = this.hint = this.menu = false;
+    this.move.x = this.move.y = this.turn = this.up = 0; this.jump = this.hint = this.menu = this.call = false;
     if (G.renderer.xr.isPresenting) this.xr(dt); else this.desktop(dt);
     for (const h of this.hands) { if (!h.active) { h.now = { grab: 0, trig: 0, a: 0, b: 0, press: 0 }; h.vel.set(0, 0, 0); continue; } if (this.virtual) continue; const v = h.pos.clone().sub(h.last).sub(G.player.delta).divideScalar(Math.max(dt, 0.004)); if (v.length() < 40) h.vel.lerp(v, 0.45); h.group.position.copy(h.pos); h.group.quaternion.copy(h.quat); }
-    this.pressed = {}; this.wheel = 0;
+    this.tapped = this.pressed; this.pressed = {}; this.wheel = 0;
   }
   xr() {
     for (const h of this.hands) h.active = false; let any = 'controllers';
@@ -55,14 +55,14 @@ export class Input {
         h.active = true; mid.updateWorldMatrix(true, false); mid.matrixWorld.decompose(h.pos, h.quat, this.s); h.poke.setFromMatrixPosition(tip.matrixWorld);
         const t = V().setFromMatrixPosition(th.matrixWorld), d = t.distanceTo(h.poke), pinch = h.pinch ? d < 0.035 : d < 0.018; h.pinch = pinch; h.now.press = pinch ? 1 : 0;
         // pinching near something grabs it. Otherwise the right pinch fires Ellie's arm and the left pinch is a thumbstick.
-        if (pinch && !h.pinchMode) { h.pinchMode = h.held || G.nearItem?.(h) ? 'grab' : h.side === G.save.settings.hand ? 'arm' : 'stick'; h.pinchAt = G.rig.worldToLocal(h.pos.clone()); }
+        if (pinch && !h.pinchMode) { h.pinchMode = h.held || h.hot?.climb || G.nearItem?.(h) ? 'grab' : h.side === G.save.settings.hand ? 'arm' : 'stick'; h.pinchAt = G.rig.worldToLocal(h.pos.clone()); }
         if (!pinch) h.pinchMode = null; h.now.grab = h.pinchMode === 'grab' || (h.held && pinch) ? 1 : 0; h.now.trig = h.pinchMode === 'arm' ? 1 : 0;
         if (h.pinchMode === 'stick') { const o = G.rig.worldToLocal(h.pos.clone()).sub(h.pinchAt), a = G.camera.rotation.y; const e = new THREE.Euler().setFromQuaternion(G.camera.quaternion, 'YXZ'); o.applyAxisAngle(V(0, 1, 0), -e.y); this.move.x = clamp(o.x / 0.1, -1, 1); this.move.y = clamp(-o.z / 0.1, -1, 1); void a; if (o.y > 0.13) this.jump = !h.jumped; h.jumped = o.y > 0.13; } else h.jumped = false;
       } else {
         const p = s.gamepad; if (!p) continue; h.active = true; h.isHand = false; h.pad = p; const src = r.g.visible ? r.g : r.c; src.updateWorldMatrix(true, false); src.matrixWorld.decompose(h.pos, h.quat, this.s); h.poke.set(0, 0.0, -0.09).applyQuaternion(this.q).add(h.aimPos);
         const b = p.buttons, v = (i) => b[i]?.value || 0; h.now.trig = v(0) > 0.45 ? 1 : 0; h.now.grab = v(1) > 0.45 ? 1 : 0; h.now.a = b[4]?.pressed ? 1 : 0; h.now.b = b[5]?.pressed ? 1 : 0; h.now.press = h.now.trig || h.now.grab;
         const ax = p.axes.length > 2 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0], dz = (x) => (Math.abs(x) < 0.15 ? 0 : x); h.stick.x = dz(ax[0]); h.stick.y = dz(ax[1]);
-        if (h.side === 'left') { this.move.x = h.stick.x; this.move.y = -h.stick.y; if (h.down('a')) this.menu = true; if (h.down('b')) this.hint = true; } else { this.turn = h.stick.x; this.up = -h.stick.y; if (h.down('a')) this.jump = true; if (h.down('b')) this.hint = true; }
+        if (h.side === 'left') { this.move.x = h.stick.x; this.move.y = -h.stick.y; if (h.down('a')) this.menu = true; if (h.down('b')) this.hint = true; } else { this.turn = h.stick.x; this.up = -h.stick.y; if (h.down('a')) this.jump = true; if (h.down('b')) this.call = true; }
       }
     }
     this.mode = any;
@@ -70,7 +70,7 @@ export class Input {
   desktop() {
     this.mode = 'desktop'; const k = this.keys, p = this.pressed, h = this.right; this.left.active = false;
     this.move.x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); this.move.y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); this.sprint = !!(k.ShiftLeft || k.ShiftRight); this.up = (k.Space ? 1 : 0) - (k.KeyC || k.ControlLeft ? 1 : 0);
-    this.jump = !!p.Space; this.hint = !!p.KeyH; this.menu = !!p.KeyM || !!p.Tab;
+    this.jump = !!p.Space; this.hint = !!p.KeyH; this.call = !!p.KeyR; this.menu = !!p.KeyM || !!p.Tab;
     if (k.KeyQ) this.yaw += 0.03; if (k.KeyZ) this.yaw -= 0.03;
     G.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); G.camera.position.set(0, this.eye ?? 1.62, 0); G.camera.updateMatrixWorld(true);
     if (this.virtual) return; // a test is driving the hands

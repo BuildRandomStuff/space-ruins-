@@ -21,10 +21,10 @@ export function rng(seed = 1) {
 
 // ---------- saving ----------
 const KEY = 'space-ruins-v1';
-const fresh = () => ({ stage: 0, where: 'world', free: false, seenShip: false, ducks: {}, eggs: {}, echoes: {}, settings: { blue: false, turn: 'snap', vignette: true, move: 'smooth', music: 0.5, voice: 1, sfx: 0.8, subtitles: true, hand: 'right' } });
+const fresh = () => ({ stage: 0, where: 'world', free: false, seenShip: false, rover: false, step: null, ducks: {}, eggs: {}, echoes: {}, settings: { blue: false, turn: 'snap', vignette: true, move: 'smooth', music: 0.5, voice: 1, sfx: 0.8, subtitles: true, hand: 'right' } });
 export function loadSave() {
   const f = fresh();
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return { ...f, ...s, settings: { ...f.settings, ...(s.settings || {}) } }; } catch { /* a damaged save starts over */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return { ...f, rover: !!(s.stage > 0 || s.free), ...s, settings: { ...f.settings, ...(s.settings || {}) } }; } catch { /* a damaged save starts over */ }
   return f;
 }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(G.save)); } catch { /* private window: play without saving */ } }

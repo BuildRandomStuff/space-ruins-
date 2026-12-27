@@ -13,11 +13,19 @@ export class Level {
   normal(x, z) { const e = 0.6, h = this.height(x, z); return V(h - this.height(x + e, z), e, h - this.height(x, z + e)).normalize(); }
   // round obstacles, stored in a coarse grid
   solid(x, z, r, y0 = -1e3, y1 = 1e3) { const s = { x, z, r, y0, y1 }; const a = Math.floor((x - r) / 8), b = Math.floor((x + r) / 8), c = Math.floor((z - r) / 8), d = Math.floor((z + r) / 8); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const k = i + ',' + j; if (!this.solids.has(k)) this.solids.set(k, []); this.solids.get(k).push(s); } return s; }
-  push(p, rad, y = 0, small = 0) { const L = this.solids.get(Math.floor(p.x / 8) + ',' + Math.floor(p.z / 8)); if (L) for (const s of L) { if (s.off || s.r < small || y > s.y1 || y + 1.4 < s.y0) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + rad; if (d < m && d > 1e-4) { p.x = s.x + (dx / d) * m; p.z = s.z + (dz / d) * m; } } return p; }
+  push(p, rad, y = 0, small = 0) { const L = this.solids.get(Math.floor(p.x / 8) + ',' + Math.floor(p.z / 8)); if (L) for (const s of L) { if (s.off || s.r < small || y > s.y1 || y + 1.4 < s.y0) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + rad; if (d < m && d > 1e-4) { p.x = s.x + (dx / d) * m; p.z = s.z + (dz / d) * m; } }
+    for (const s of this.movers || []) { if (s.off || y > s.y1 || y + 1.4 < s.y0) continue; const h = s.h + rad, dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx) < h && Math.abs(dz) < h) { if (Math.abs(dx) > Math.abs(dz)) p.x = s.x + Math.sign(dx) * h; else p.z = s.z + Math.sign(dz) * h; } } return p; } // movers: square blocks that slide about
+  road(x, z) { return this.height(x, z); }
+  // the nearest safe, flat, open place to (x, z) with r metres of room
+  flat(x, z, r = 2.5, max = 70) {
+    let best = null, bs = 1e9; for (let d = 0; d <= max; d += 2) for (let k = 0, n = d ? Math.ceil(d * 1.6) : 1; k < n; k++) { const a = (k / n) * 6.2832, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (Math.hypot(X, Z) > this.limit - 14) continue; const h = this.road(X, Z); let lo = h, hi = h, bad = false; for (let i = 0; i < 12 && !bad; i++) { const q = r * (i % 2 ? 1 : 0.55), A = (i / 12) * 6.2832, u = X + Math.cos(A) * q, v = Z + Math.sin(A) * q, y = this.road(u, v); lo = Math.min(lo, y); hi = Math.max(hi, y); if (this.isHot?.(u, y, v) || (this.waterY !== undefined && y < this.waterY + 0.25)) bad = true; } if (bad) continue; const p = this.push({ x: X, z: Z }, r * 0.8, h, 0.45); if (Math.hypot(p.x - X, p.z - Z) > 0.01) continue; const s = d * 0.05 + ((hi - lo) / r) * 9; if (s < bs) { bs = s; best = V(X, h, Z); } if (best && d > 24 && bs < 3) return best; } return best || V(x, this.road(x, z), z);
+  }
   // what does Ellie's arm hit along a ray?
   ray(o, d, max = 40) {
+    max = Math.min(max, this.armRange || 99);
     let best = null; const st = 0.35;
-    if (!this.zeroG) for (let t = 0.8; t < max; t += st + t * 0.012) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < this.height(x, z)) { best = { t, p: V(x, this.height(x, z), z) }; break; } }
+    if (!this.zeroG) for (let t = 0.8; t < max; t += st + t * 0.012) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; const g = this.height(x, z, y); if (y < g) { best = { t, p: V(x, g, z) }; break; } }
+    for (const p of this.platforms || []) { if (!p.float || p.off) continue; const t = clamp((p.x - o.x) * d.x + (p.y - o.y) * d.y + (p.z - o.z) * d.z, 0, max), q = V(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t); if (t > 1 && Math.hypot(q.x - p.x, q.z - p.z) < p.r + 0.3 && Math.abs(q.y - p.y) < 0.6 + p.r * 0.35 && (!best || t < best.t + 1)) best = { t, p: V(p.x, p.y, p.z), platform: p }; }
     for (const a of this.anchors || []) { const c = a.p, t = clamp((c.x - o.x) * d.x + (c.y - o.y) * d.y + (c.z - o.z) * d.z, 0, max); const q = V(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), r = a.r + t * 0.03; if (q.distanceTo(c) < r && (!best || t < best.t)) best = { t, p: c.clone().addScaledVector(d, -Math.min(a.r, 1.2)), anchor: a }; }
     return best;
   }
@@ -105,8 +113,10 @@ export function lightPlant(geo, cells = 9) {
 }
 // Rocks, crystals and plants: detailed when close to where you start, cheap when far away.
 export function scatter(L, g, A, w, { keep, solid = true, anchor = 0.8, reach = 1e9 }) {
-  const srcs = w.inst.map((n, k) => g.scene.getObjectByName(('SRC_' + n).replace(/\s/g, '_')) || g.scene.children[k]), sizes = srcs.map((o) => { o?.geometry?.computeBoundingSphere(); return (o?.geometry?.boundingSphere.radius || 0.5) * 2; }); const by = w.inst.map(() => [[], []]), m = new THREE.Matrix4(), q = new THREE.Quaternion(), lodAt = G.standalone ? 0.075 : 0.035, plantAt = G.standalone ? 9 : 40;
-  for (let i = 0; i < A.length; i += 11) { const r = A.subarray(i, i + 11), size = r[8] * sizes[r[0]]; if (!keep(r, size)) continue; const dist = Math.hypot(r[1], r[2], solid ? 0 : r[3]); by[r[0]][size / Math.max(dist - 22, 3) < lodAt || (dist > plantAt && /Plant/.test(w.inst[r[0]])) || (dist > plantAt * 2 && size < 3 && /Crystal/.test(w.inst[r[0]])) ? 1 : 0].push(r); }
+  const srcs = w.inst.map((n, k) => g.scene.getObjectByName(('SRC_' + n).replace(/\s/g, '_')) || g.scene.children[k]), sizes = srcs.map((o) => { o?.geometry?.computeBoundingSphere(); return (o?.geometry?.boundingSphere.radius || 0.5) * 2; }); const by = w.inst.map(() => [[], []]), m = new THREE.Matrix4(), q = new THREE.Quaternion(), lodAt = G.standalone ? 0.075 : 0.035, tri = srcs.map((o) => (o?.geometry ? (o.geometry.index || o.geometry.attributes.position).count / 3 : 0)), plantAt = G.standalone ? 9 : 40;
+  // on a headset, worlds with too many rocks lose their smallest far ones until the rest is cheap enough to draw
+  let less = 1; if (solid && G.standalone) for (; less < 6; less *= 1.15) { let sum = 0; for (let i = 0; i < A.length; i += 11) { const r = A.subarray(i, i + 11), size = r[8] * sizes[r[0]], d = Math.hypot(r[1], r[2]); if (keep(r, size / less)) sum += size / Math.max(d - 22, 3) < lodAt * less ? Math.min(80, tri[r[0]]) : tri[r[0]]; } if (sum < 170000) break; }
+  for (let i = 0; i < A.length; i += 11) { const r = A.subarray(i, i + 11), size = r[8] * sizes[r[0]]; if (!keep(r, size / less)) continue; const dist = Math.hypot(r[1], r[2], solid ? 0 : r[3]); by[r[0]][size / Math.max(dist - 22, 3) < lodAt * less || (dist > plantAt && /Plant/.test(w.inst[r[0]])) || (dist > plantAt * 2 && size < 3 && /Crystal/.test(w.inst[r[0]])) ? 1 : 0].push(r); }
   by.forEach((LL, k) => {
     const src = srcs[k]; if (!src) return; const cr = /Crystal/.test(w.inst[k]), pl = /Plant/.test(w.inst[k]), ice = /Ice/.test(w.inst[k]) && !solid;
     const mt = cr ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, flatShading: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }); void ice;
@@ -135,7 +145,7 @@ export class Surface extends Level {
     this.sunDir = bpos(w.sun.dir).normalize(); this.sunColor = new THREE.Color(...w.sun.c); this.sunPower = w.sun.e; this.exposure = 2 ** (w.ev || 0); this.skyColor = new THREE.Color(...w.skyAvg); this.hemiPower = 2.4;
     this.sun = new THREE.DirectionalLight(this.sunColor, this.sunPower); this.sun.position.copy(this.sunDir).multiplyScalar(100); this.hemi = new THREE.HemisphereLight(this.skyColor, new THREE.Color(...w.tint), this.hemiPower); this.fill = new THREE.AmbientLight(0xffffff, 0.12); G0.add(this.sun, this.sun.target, this.hemi, this.fill);
     this.sky = makeSky(sky, this.sunDir); G0.add(this.sky); this.env = envFrom(sky);
-    if (w.water) { this.waterY = w.water.z; this.liquid = w.water.kind; const l = liquid(w.water.kind, 11000, sky); l.position.y = w.water.z; G0.add(l); }
+    if (w.water) { this.waterY = w.water.z; this.liquid = w.water.kind; const l = (this.sea = liquid(w.water.kind, 11000, sky)); l.position.y = w.water.z; G0.add(l); }
     if (w.hazard) this.hazard = closeGaps(new Uint8Array(await loadBin(d + 'hazard.bin')), w.hazard);
     await Promise.all([this.rocks(d, w), this.crew(d), this.props(w)]);
     const s = this.def.spawn; this.spawn = { p: V(s[0], this.height(s[0], s[1]), s[1]), yaw: s[2] || 0 };
@@ -152,7 +162,11 @@ export class Surface extends Level {
   }
   sample(q, x, y) { const { W, N, s, h } = q, fx = clamp((x + W) / s, 0, N - 1.001), fy = clamp((y + W) / s, 0, N - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = h[j * N + i], b = h[j * N + i + 1], c = h[(j + 1) * N + i], d = h[(j + 1) * N + i + 1]; return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v; }
   ground0(x, z) { const y = -z, a = Math.max(Math.abs(x), Math.abs(y)); return this.sample(a < this.win[0].W ? this.win[0] : a < this.win[1].W ? this.win[1] : this.win[2], x, y); }
-  height(x, z) { let h = this.ground0(x, z); for (const p of this.platforms || []) if (Math.hypot(x - p.x, z - p.z) < p.r) h = Math.max(h, p.y); return h; }
+  // the ground plus any ramps built on it
+  road(x, z) { let h = this.ground0(x, z); for (const r of this.ramps || []) { const y = r(x, z); if (y > h) h = y; } return h; }
+  // Floating platforms only count from above, so you can walk underneath them. y is where your feet are.
+  height(x, z, y) { let h = this.road(x, z); for (const p of this.platforms || []) if (!p.off && Math.hypot(x - p.x, z - p.z) < p.r && !(p.float && y !== undefined && y < p.y - 0.8)) h = Math.max(h, p.y); return h; }
+  under(x, z, y) { let b = null; for (const p of this.platforms || []) if (!p.off && Math.abs(p.y - y) < 0.4 && Math.hypot(x - p.x, z - p.z) < p.r) b = p; return b; }
   isHot(x, y, z) {
     if (this.liquid === 'lava' && y < this.waterY + 0.35 && this.height(x, z) < this.waterY + 0.1) return true;
     if (this.hazard) { const W = this.win[1].W, n = this.w.hazard; const i = Math.floor(((x + W) / (2 * W)) * n), j = Math.floor(((-z + W) / (2 * W)) * n); if (i >= 0 && j >= 0 && i < n && j < n && this.hazard[j * n + i] && y < this.height(x, z) + 0.3 && !(this.platforms || []).some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) return true; }

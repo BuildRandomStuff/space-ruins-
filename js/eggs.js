@@ -5,7 +5,7 @@ import { makeDuck } from './ellie.js';
 import { model } from './assets.js';
 
 // Where each helmet duck hides: [x, z] on the ground, or [x, y, z] floating / on something.
-const DUCK = { moon: [-14.8, -27.6], mars: [-23.4, -15.2], mercury: [-14.5, -15.5], venus: [-12, 3], io: [-8.5, -2.5], europa: [15.8, -22.4], titan: [-16, 5], saturn: [-9, 3, -18], pluto: [14, -23.6], lava: [9, -1.5], veyra: [-3.4, 3.2], deep: [14, 6, -9], ton: [-9, 2.35, -9], bh: [7, 3, 9], museum: [-2.5, 0.0, -2.6], ship: [-5.08, 0.44, 2.1] };
+const DUCK = { moon: [-14.8, -27.6], mars: [-23.4, -15.2], mercury: [-14.5, -15.5], venus: [-12, 3], io: [-8.5, -2.5], europa: [15.8, -22.4], titan: [-13.6, 6.4], saturn: [-9, 3, -18], pluto: [14, -23.6], lava: [9, -1.5], veyra: [-3.4, 3.2], deep: [14, 6, -9], ton: [-9, 2.35, -9], bh: [7, 3, 9], museum: [-2.5, 0.0, -2.6], ship: [-5.08, 0.44, 2.1] };
 const EGGS = { golf: 'Moon golf', monolith: 'The monolith', potato: 'Space potatoes', oldrover: 'The brave old rover', sunscreen: 'SPF five million', lenscap: 'The lens cap', pizza: 'Io pizza', fish: 'Something under the ice', planet: 'Still a planet', marshmallow: 'Lava marshmallow', disco: 'Crystal disco', books: 'The bookshelf', car: 'The red sports car', record: 'The golden record', flat: 'Flat Earth', towel: 'The towel', konami: 'Big head mode' };
 
 export function found(id) { const n = !G.save.eggs[id]; G.save.eggs[id] = 1; store(); if (n) { G.audio.play('secret'); G.ui.toast(`Easter egg: ${EGGS[id]} (${Object.keys(G.save.eggs).length} of ${Object.keys(EGGS).length})`); } G.audio.say('egg_' + id, { chatter: !n }); }

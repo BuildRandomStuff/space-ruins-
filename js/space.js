@@ -4,6 +4,8 @@ import { loadGLB, loadTex, loadBin, loadJSON, model, planetTex } from './assets.
 import { Level, hologram, launchRing, scatter } from './world.js';
 import { makeSky, envFrom, BLUE_GLSL } from './sky.js';
 import { Mission } from './missions.js';
+import { Rover } from './rover.js';
+import { button } from './kit.js';
 import { Item, touch } from './items.js';
 import { planet, star, sprite, PLANETS, STARS } from './planets.js';
 import { WORLDS, PLACES } from './data.js';
@@ -56,7 +58,7 @@ export class Space extends Level {
   async prop(name, p, s = 1, rot = [0, 0, 0], r = 0) { const o = await model(name); o.position.copy(p); o.scale.setScalar(s); o.rotation.set(...rot); this.group.add(o); if (r) this.anchors.push({ p: p.clone(), r }); return o; }
   done() { this.applyBlue(); G.scene.add(this.group); }
   // a floating way home
-  hoop(p) { const g = new THREE.Group(), r = mesh(new THREE.TorusGeometry(1.7, 0.09, 12, 60), new THREE.MeshBasicMaterial({ color: 0x3aa7ff, toneMapped: false }), 0, 0, 0, g), b = new THREE.Mesh(new THREE.CircleGeometry(1.62, 48), new THREE.MeshBasicMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); g.add(b, glow(0x4fb4ff, 7, 0.4)); g.position.copy(p); g.visible = false; g.userData = { ring: r, beam: b }; this.group.add(g); this.ring = g; this.tick((dt) => { g.rotation.z += dt * 0.4; if (!this.ringOpen || G.cut) return; if (G.head.distanceTo(g.position) < 1.9) { this.ringOpen = false; G.game.launch(); } }); return g; }
+  hoop(p) { const g = new THREE.Group(), r = mesh(new THREE.TorusGeometry(1.7, 0.09, 12, 60), new THREE.MeshBasicMaterial({ color: 0x3aa7ff, toneMapped: false }), 0, 0, 0, g), b = new THREE.Mesh(new THREE.CircleGeometry(1.62, 48), new THREE.MeshBasicMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); g.add(b, glow(0x4fb4ff, 7, 0.4)); g.position.copy(p); g.visible = false; g.userData = { ring: r, beam: b }; this.group.add(g); this.ring = g; this.tick((dt) => { g.rotation.z += dt * 0.4; if (!this.ringOpen || G.cut) return; if (G.head.distanceTo(g.position) < (G.player.seat ? 3.2 : 1.9)) { this.ringOpen = false; G.game.launch(); } }); return g; }
   openRing() { this.ringOpen = true; this.ring.visible = true; }
 
   async load() { await this[this.id](); }
@@ -103,9 +105,17 @@ export class Space extends Level {
   }
 }
 
-const SAT = async (m) => {
-  const L = m.L, hs = []; const from = V(0, 0, 0), to = L.goalPos; for (let i = 1; i < 5; i++) { const p = from.clone().lerp(to, i / 5.3).add(V(Math.sin(i * 1.9) * 4, Math.cos(i * 1.4) * 2.5, 0)), t = mesh(new THREE.TorusGeometry(1.5, 0.06, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffc64a, toneMapped: false }), p.x, p.y, p.z, L.group); t.add(glow(0xffc64a, 4.5, 0.22)); hs.push(t); L.anchors.splice(0, L.anchors.length, ...L.anchors.filter((a) => a.p.distanceTo(p) > a.r + 2)); } hs.forEach((h, i) => h.lookAt(hs[i + 1]?.position || to)); let n = 0; L.tick(() => { if (n < hs.length && G.head.distanceTo(hs[n].position) < 2.1) { hs[n].material.color.set(0x4ff2c6); G.audio.play('note', [523, 659, 784, 1047][n]); n++; m.progress(); } });
-  m.shipItem(L.goalPos.clone()); const next = () => (n < hs.length ? hs[n].position.clone() : m.part.pos); m.goal('Float through the gold rings', next, 'saturn_goal'); await m.say('saturn_arrive'); m.tell('saturn_goal'); await m.until(() => n >= hs.length || m.got || G.head.distanceTo(L.goalPos) < 9); if (!m.got) m.goal('Take the gyroscope', () => m.part.pos, 'hint_arm'); await m.finish('saturn_got');
-};
-export function startSpace(L, story) { if (L.id !== 'saturn') { if (L.zeroG) { const p = { deep: V(-7, 0, 1), ton: V(-7, 0, 3), bh: V(0, 0, 10) }[L.id]; L.hoop(p).lookAt(L.spawn.p.x, 0, L.spawn.p.z); } else { const g = launchRing(); g.position.set(0, 0, 9); L.group.add(g); L.ring = g; L.tick(() => { if (!L.ringOpen || G.cut) return; if (Math.hypot(G.head.x, G.head.z - 9) < 1.3) { L.ringOpen = false; G.game.launch(); } }); L.openRing = () => { L.ringOpen = true; g.userData.beam.visible = true; }; } L.openRing(); } const m = (L.mission = new Mission(L)); if (L.id === 'saturn') { if (story) { m.run(SAT); return; } L.openRing(); m.goal('Explore! Float into the blue ring to go back', () => L.ring.position.clone(), 'hint_ring'); G.audio.say('free_world'); return; } const T = { deep: 'Fly to the big blue wormhole', ton: 'Enjoy the view. The blue ring takes you home', bh: 'Enjoy the view. The blue ring takes you home', museum: 'Pick up a planet! The blue ring takes you home' }; m.goal(T[L.id], L.id === 'deep' ? () => V(36, -2, -50) : null, 'hint_none'); m.tell(L.id + '_arrive'); }
+export async function startSpace(L, story) {
+  if (L.id !== 'saturn') {
+    if (L.zeroG) { const p = { deep: V(-7, 0, 1), ton: V(-7, 0, 3), bh: V(0, 0, 10) }[L.id]; L.hoop(p).lookAt(L.spawn.p.x, 0, L.spawn.p.z); } else { const g = launchRing(); g.position.set(0, 0, 9); L.group.add(g); L.ring = g; L.tick(() => { if (!L.ringOpen || G.cut) return; if (Math.hypot(G.head.x, G.head.z - 9) < 1.3) { L.ringOpen = false; G.game.launch(); } }); L.openRing = () => { L.ringOpen = true; g.userData.beam.visible = true; }; } L.openRing();
+  }
+  const m = (L.mission = new Mission(L)), S = G.save; m.free = !story; m.step = story && S.step?.id === L.id ? S.step.n : 0;
+  // no ground here, so the rover flies
+  if (L.zeroG) { m.rover = L.rover = await Rover.make(0, 0, 0); if (!L.alive) return; m.rover.hide(); m.rover.ready = true; L.tick((dt) => m.rover.update(dt)); }
+  if (L.id === 'saturn') {
+    const lv = await import('./levels/saturn.js'); if (!L.alive) return; const s = (L.play = await lv.build(m)); if (!L.alive) return; if (story) { m.run((q) => lv.default(q, s)); return; }
+    L.openRing(); m.goal('Explore! Float into the blue ring to go back', () => L.ring.position.clone(), 'hint_ring'); G.audio.say('free_world'); const again = makeSign('Play this world again', { w: 1.1, h: 0.2, px: 700, size: 62 }), p = V(1.8, 0.2, 2.6), b = button(L, p, 'Play this world again', () => { b.off(); again.removeFromParent(); b.g.removeFromParent(); L.ringOpen = false; L.ring.visible = false; m.step = 0; m.got = false; m.run((q) => lv.default(q, s)); }, 0x35c06a, L.group); b.g.rotation.x = 1.1; again.position.copy(p).y += 0.35; L.group.add(again); L.tick(() => again.lookAt(G.head)); return;
+  }
+  const T = { deep: 'Fly to the big blue wormhole', ton: 'Enjoy the view. The blue ring takes you home', bh: 'Enjoy the view. The blue ring takes you home', museum: 'Pick up a planet! The blue ring takes you home' }; m.goal(T[L.id], L.id === 'deep' ? () => V(36, -2, -50) : null, 'hint_none'); m.tell(L.id + '_arrive');
+}
 void box; void store; void clamp; void damp; void touch;

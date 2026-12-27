@@ -10,6 +10,7 @@ import { Surface } from './world.js';
 import { Ship, Transit } from './ship.js';
 import { Space, startSpace } from './space.js';
 import { startWorld } from './missions.js';
+import { callRover } from './rover.js';
 import { hide, found, KONAMI } from './eggs.js';
 import { model } from './assets.js';
 import { ORDER, WORLDS, PLACES, allPlaces } from './data.js';
@@ -47,13 +48,13 @@ G.game = {
     const T = new Transit(label(id)); swap(T); T.applyBlue(); stand(T); R.toneMappingExposure = 1; G.audio.play('warp'); await G.player.fade(0, 0.5); const t0 = performance.now(); let L = make(id);
     try { await L.load(); G.scene.remove(L.group); await warm(L); } catch (e) { console.error('load', id, e); G.errors.push('load ' + id + ' ' + (e?.stack || e)); L.dispose(); if (id === 'ship') { T.sign.set('Could not load. Check your internet, then reload the page.'); G.cut = false; return; } T.sign.set('That place could not load. Going back to the ship.'); await new Promise((r) => setTimeout(r, 2500)); G.cut = false; clearItems(); return G.game.travel('ship'); }
     const left = (G.fastTravel ? 0 : 3200) - (performance.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left)); await G.player.fade(1, 0.4); swap(L); G.scene.add(L.group); L.applyBlue(); stand(L); G.place = id; const story = !G.save.free && !G.save.carry && ORDER[G.save.stage] === id; G.audio.playMusic(id === 'ship' ? 'ship' : allPlaces[id].music);
-    if (id === 'ship') L.begin(); else if (L.zeroG || PLACES[id]) startSpace(L, story); else await startWorld(L, story); await hide(L).catch((e) => { console.error('eggs', e); G.errors.push('eggs ' + (e?.stack || e)); }); G.player.refresh(); stand(L); if (Object.keys(G.save.ducks).length >= 16) G.ellie.duckHat(); G.cut = false; await G.player.fade(0, 0.9);
+    if (id === 'ship') L.begin(); else if (L.zeroG || PLACES[id]) await startSpace(L, story); else await startWorld(L, story); await hide(L).catch((e) => { console.error('eggs', e); G.errors.push('eggs ' + (e?.stack || e)); }); G.player.refresh(); stand(L); if (Object.keys(G.save.ducks).length >= 16) G.ellie.duckHat(); G.cut = false; await G.player.fade(0, 0.9);
   },
   async launch() { if (G.cut) return; G.cut = true; G.ellie.cancel(); G.audio.play('launch'); G.input.hands.forEach((h) => h.buzz(0.8, 900)); G.player.lift = 1.2; await G.player.fade(1, 1.1); G.player.lift = 0; G.cut = false; G.game.travel('ship'); },
   setBlue(b) { G.save.settings.blue = b; store(); document.body.classList.toggle('blue', b); G.level?.applyBlue(); if (G.playing) G.audio.say(b ? 'blue_on' : 'blue_off', { now: !G.cut && !!G.level && G.level.id !== 'transit' && !G.audio.speaking }); paint(); },
   hint() { const m = G.level?.mission; if (m) m.hint(); else G.audio.say('hint_none', { chatter: true }); },
-  egg: found,
-  unlockAll() { const s = G.save; s.free = true; s.stage = 11; s.carry = null; s.seenShip = true; store(); this.travel('ship'); },
+  egg: found, callRover,
+  unlockAll() { const s = G.save; s.free = true; s.stage = 11; s.carry = null; s.rover = true; s.step = null; s.seenShip = true; store(); this.travel('ship'); },
   restart() { resetProgress(); this.travel('moon'); },
   begin(from) { G.playing = true; document.body.classList.add('playing'); G.audio.start(); if (G.level) return; const s = G.save; this.travel(from || (s.seenShip || s.carry ? 'ship' : ORDER[s.stage] || 'ship')); },
 };
@@ -62,7 +63,7 @@ G.game = {
 let last = performance.now(), idle = 0; const step = (dt) => {
   G.dt = dt; G.time += dt; const I = G.input; I.update(dt); G.blue.value = Math.abs(G.blue.value - (G.save.settings.blue ? 1 : 0)) < 0.002 ? (G.save.settings.blue ? 1 : 0) : damp(G.blue.value, G.save.settings.blue ? 1 : 0, 3, dt); R.setClearColor(G.save.settings.blue ? 0x3f7fd0 : 0x05080f);
   if (G.playing) {
-    if (I.menu) G.ui.toggle(); if (I.hint && !G.menuOpen && !G.cut) G.game.hint(); G.player.frozen = !!G.menuOpen || !!G.cut; if (G.player.lift) G.rig.position.y += G.player.lift * dt; G.player.update(dt); if (!G.menuOpen && !G.cut) updateItems(dt); G.level?.update(dt); G.ellie.update(dt); hands(dt);
+    if (I.menu) G.ui.toggle(); if (I.hint && !G.menuOpen && !G.cut) G.game.hint(); if (I.call) callRover(); G.player.frozen = !!G.menuOpen || !!G.cut; if (G.player.lift) G.rig.position.y += G.player.lift * dt; G.player.update(dt); if (!G.menuOpen && !G.cut) updateItems(dt); G.level?.update(dt); G.ellie.update(dt); hands(dt);
     if (I.typed.length >= 10 && I.typed.slice(-10).join() === KONAMI) { I.typed.length = 0; G.ellie.head = G.ellie.head > 1 ? 1 : 1.9; found('konami'); } if (!G.audio.speaking && !G.menuOpen && !G.cut) { idle += dt; if (idle > 85) { idle = 0; G.audio.say('idle_' + (1 + Math.floor(Math.random() * 4)), { chatter: true }); } } else idle = Math.min(idle, 30);
   }
   G.audio.update(); G.ui.update(dt);
@@ -75,5 +76,5 @@ $('#blue').onclick = () => G.game.setBlue(!G.save.settings.blue); $('#flat').onc
 $('#vr').onclick = async () => { try { G.audio.start(); const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking', 'layers'] }); s.addEventListener('end', () => { G.playing = false; document.body.classList.remove('playing', 'vr'); G.rig.rotation.set(0, 0, 0); paint(); }); await R.xr.setSession(s); if (s.updateTargetFrameRate && s.supportedFrameRates?.includes(72)) s.updateTargetFrameRate(72).catch(() => {}); G.input.mode = 'controllers'; G.game.begin(); if (G.level) { setTimeout(() => G.player.place(G.player.feet || G.level.spawn.p, G.level.spawn.yaw), 400); } } catch (e) { $('#note').textContent = 'VR could not start: ' + e.message; } };
 $('#menu .close').onclick = () => G.ui.close(); addEventListener('keydown', (e) => { if (e.code === 'Escape' && G.menuOpen) G.ui.close(); });
 (async () => { let ok = false; try { ok = !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { /* no VR here */ } $('#vr').hidden = !ok; $('#flat').classList.toggle('main', !ok); $('#note').textContent = ok ? '' : 'To play in VR, open this page in your headset\u2019s browser.'; })();
-paint(); window.G = G; const q = new URLSearchParams(location.search); if (q.has('go')) { G.fastTravel = true; if (q.has('free')) { G.save.free = true; G.save.seenShip = true; G.save.stage = 11; } else if (ORDER.includes(q.get('go'))) { G.save.stage = ORDER.indexOf(q.get('go')); G.save.carry = null; G.save.free = false; } G.game.begin(q.get('go')); }
+paint(); window.G = G; const q = new URLSearchParams(location.search); if (q.has('go')) { G.fastTravel = true; if (q.has('free')) { G.save.free = true; G.save.seenShip = true; G.save.stage = 11; G.save.rover = true; } else if (ORDER.includes(q.get('go'))) { G.save.stage = ORDER.indexOf(q.get('go')); G.save.carry = null; G.save.free = false; G.save.rover = q.get('go') !== 'moon' || !!q.get('step'); G.save.step = q.get('step') ? { id: q.get('go'), n: +q.get('step'), p: q.get('at')?.split(',').map(Number) } : null; } G.game.begin(q.get('go')); }
 void WORLDS;

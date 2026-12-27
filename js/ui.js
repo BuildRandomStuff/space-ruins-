@@ -10,7 +10,7 @@ export class UI {
     this.sub = $('#sub'); this.obj = $('#obj'); this.pr = $('#prompt'); this.menuEl = $('#menu'); this.lag = new THREE.Group(); G.scene.add(this.lag); this.objT = 0;
     this.sSub = makeSign(' ', { w: 0.95, h: 0.2, px: 1000, size: 44, bg: 'rgba(8,18,28,.78)', edge: null, bold: false }); this.sObj = makeSign(' ', { w: 0.8, h: 0.13, px: 1000, size: 42 }); this.sPr = makeSign(' ', { w: 0.42, h: 0.08, px: 1000, size: 38, edge: null });
     this.sSub.position.set(0, -0.44, -1.5); this.sObj.position.set(0, 0.42, -1.5); this.sPr.position.set(0, -0.2, -1.2); for (const s of [this.sSub, this.sObj, this.sPr]) { s.material.depthTest = false; s.renderOrder = 900; s.visible = false; this.lag.add(s); }
-    this.wrist = makeSign(' ', { w: 0.17, h: 0.085, px: 3000, size: 44 }); this.wrist.visible = false; G.scene.add(this.wrist); this.wBtn = makeSign('Menu', { w: 0.1, h: 0.04, px: 3000, size: 52, bg: '#d3222a', edge: null }); this.wBtn.position.set(0, 0.068, 0.002); this.wrist.add(this.wBtn); this.buildPanel();
+    this.wrist = makeSign(' ', { w: 0.17, h: 0.085, px: 3000, size: 44 }); this.wrist.visible = false; G.scene.add(this.wrist); this.wBtn = makeSign('Menu', { w: 0.1, h: 0.04, px: 3000, size: 52, bg: '#d3222a', edge: null }); this.wBtn.position.set(0, 0.068, 0.002); this.wrist.add(this.wBtn); this.wBtn.position.x = -0.054; this.wCall = makeSign('Rover', { w: 0.1, h: 0.04, px: 3000, size: 52, bg: '#1f7fb8', edge: null }); this.wCall.position.set(0.054, 0.068, 0.002); this.wrist.add(this.wCall); this.buildPanel();
   }
   get vr() { return G.renderer.xr.isPresenting; }
   subtitle(who, text) { const on = !!who && G.save.settings.subtitles; this.sub.className = on ? 'on ' + who : ''; if (on) { this.sub.innerHTML = ''; const b = document.createElement('b'); b.textContent = NAMES[who]; this.sub.append(b, ' ' + text); this.sSub.set((who === 'e' ? '' : 'Recording: ') + text); } this.sSub.visible = on; }
@@ -23,7 +23,7 @@ export class UI {
     // turn your left wrist towards you to see the job again
     const w = G.input[G.save.settings.hand === 'left' ? 'right' : 'left']; const show = vr && w.active && (!!this.text || w.isHand); this.wrist.visible = show; if (show) { this.wrist.position.copy(w.pos).add(V(0, 0.09, 0)); this.wrist.lookAt(G.head); const d = w.pos.clone().sub(G.head).normalize().dot(G.headDir); this.wrist.material.opacity = clamp((d - 0.84) * 14, 0, 1); this.wrist.visible = d > 0.84;
       // bare hands have no menu button, so tap the red one above the sign
-      const o = w === G.input.left ? G.input.right : G.input.left, b = this.wBtn; b.visible = w.isHand; b.material.opacity = this.wrist.material.opacity; const near = b.visible && d > 0.88 && o.active && o.poke.distanceTo(b.getWorldPosition(V())) < 0.045; if (near && !this.wTap) this.toggle(); this.wTap = near; }
+      const o = w === G.input.left ? G.input.right : G.input.left, b = this.wBtn; b.visible = w.isHand; b.material.opacity = this.wrist.material.opacity; const near = b.visible && d > 0.88 && o.active && o.poke.distanceTo(b.getWorldPosition(V())) < 0.045; if (near && !this.wTap) this.toggle(); this.wTap = near; const c = this.wCall; c.visible = w.isHand && !!G.save.rover && !!G.level?.rover; c.material.opacity = b.material.opacity; const tap = c.visible && d > 0.88 && o.active && o.poke.distanceTo(c.getWorldPosition(V())) < 0.045; if (tap && !this.cTap) G.game.callRover(); this.cTap = tap; }
     this.updatePanel();
   }
 
@@ -33,7 +33,7 @@ export class UI {
     L.push({ label: 'Keep playing', big: true, act: () => this.close() }); L.push({ label: 'Blue Sky mode', value: s.blue ? 'On' : 'Off', act: () => G.game.setBlue(!s.blue) });
     L.push({ label: 'Turning', value: s.turn === 'snap' ? 'Snap' : 'Smooth', act: () => { s.turn = s.turn === 'snap' ? 'smooth' : 'snap'; store(); } }); tog('Dizzy guard (dark edges)', 'vignette'); tog('Subtitles', 'subtitles', 'On', 'Off', () => { if (!s.subtitles) this.subtitle(null); });
     L.push({ label: "Ellie's arm side", value: s.hand === 'right' ? 'Right' : 'Left', act: () => { s.hand = s.hand === 'right' ? 'left' : 'right'; store(); } }); vol('Voice', 'voice'); vol('Music', 'music'); vol('Sounds', 'sfx');
-    L.push({ label: 'Ask Ellie for a hint', act: () => { this.close(); G.game.hint(); } }); if (G.save.seenShip && G.level?.id !== 'ship') L.push({ label: 'Go back to the ship', act: () => { this.close(); G.game.travel('ship'); } });
+    L.push({ label: 'Ask Ellie for a hint', act: () => { this.close(); G.game.hint(); } }); if (G.save.rover && G.level?.rover) L.push({ label: 'Call the rover', act: () => { this.close(); G.game.callRover(); } }); if (G.save.seenShip && G.level?.id !== 'ship') L.push({ label: 'Go back to the ship', act: () => { this.close(); G.game.travel('ship'); } });
     if (!G.save.free) L.push({ label: 'Skip to free explore', sure: true, act: () => { this.close(); G.game.unlockAll(); } }); L.push({ label: 'Start over', sure: true, act: () => { this.close(); G.game.restart(); } }); return L;
   }
   toggle() { G.menuOpen ? this.close() : this.open(); }
